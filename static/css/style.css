@@ -8,16 +8,17 @@
     --ink-muted: #847a70;
     --border: #e6dfd1;
     --border-strong: #d5cbb8;
-    /* Balinese Cultural Palette: Terracotta Bata, Prada Gold, Ubud Jade */
-    --bata: #b83b1d;
-    --bata-hover: #9a2f15;
+    /* Balinese Cultural Palette: Ubud Emerald, Terracotta Bata, Prada Gold */
+    --bata: #c24124;
+    --bata-hover: #a5341b;
     --bata-soft: #fdf2ef;
-    --gold: #c78d20;
-    --gold-bright: #e0a82e;
-    --gold-soft: #fef8e7;
-    --jade: #0f6b5b;
-    --jade-hover: #0b5347;
-    --jade-soft: #eef8f5;
+    --gold: #d49a2a;
+    --gold-bright: #e6b345;
+    --gold-soft: #fef9ea;
+    --jade: #12453b;
+    --jade-mid: #1a5c4f;
+    --jade-hover: #0d332c;
+    --jade-soft: #edf7f4;
     --danger: #b91c1c;
     --danger-soft: #fef2f2;
     --radius-lg: 16px;
@@ -309,19 +310,152 @@ body {
 
 /* Balinese Hero Section */
 .bali-hero {
-    background: var(--ink);
+    background: linear-gradient(135deg, #12453b 0%, #18574b 55%, #1f6657 100%);
     color: #faf6ee;
     border-radius: 20px;
-    padding: 36px;
+    padding: 34px;
     margin-bottom: 22px;
     position: relative;
     overflow: hidden;
     border: 2px solid var(--gold);
     box-shadow: var(--shadow-md);
     display: grid;
-    grid-template-columns: 1.4fr 0.8fr;
+    grid-template-columns: 1.15fr 0.95fr;
     gap: 28px;
     align-items: center;
+}
+
+.hero-art-frame {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid rgba(230, 179, 69, 0.75);
+    box-shadow: 0 12px 28px rgba(10, 32, 27, 0.35);
+    background: #1a4d42;
+    transition: transform 0.25s var(--ease);
+}
+
+.hero-art-frame:hover {
+    transform: translateY(-3px);
+}
+
+.hero-art-frame img {
+    width: 100%;
+    height: auto;
+    display: block;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.hero-art-caption {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    background: rgba(18, 69, 59, 0.88);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(230, 179, 69, 0.5);
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #fff9eb;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.gallery-strip {
+    display: grid;
+    grid-template-columns: 1.1fr repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.gallery-art-card {
+    background: #fdf9f0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--shadow-sm);
+}
+
+.gallery-art-card img {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid var(--gold);
+    flex-shrink: 0;
+}
+
+.gallery-sample-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--ink);
+    transition: all 0.2s var(--ease);
+    box-shadow: var(--shadow-sm);
+}
+
+.gallery-sample-card:hover {
+    border-color: var(--bata);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+
+.gallery-sample-card img {
+    width: 100%;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+}
+
+.gallery-sample-card span {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--jade);
+}
+
+.guide-banner-card {
+    background: #fdf9f0;
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--gold);
+    border-radius: var(--radius-lg);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    box-shadow: var(--shadow-sm);
+}
+
+.guide-banner-card img {
+    width: 112px;
+    height: 112px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1px solid var(--gold);
+    flex-shrink: 0;
+}
+
+.empty-art-img {
+    width: 148px;
+    height: 148px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 1.5px solid var(--gold);
+    margin-bottom: 6px;
+    box-shadow: var(--shadow-sm);
 }
 
 .bali-corner-ornament {
@@ -1369,8 +1503,14 @@ body {
     .translator-split,
     .inspection-grid,
     .guide-grid,
-    .feature-cards-row {
+    .feature-cards-row,
+    .gallery-strip {
         grid-template-columns: 1fr;
+    }
+
+    .guide-banner-card {
+        flex-direction: column;
+        text-align: center;
     }
 
     .pane-input {

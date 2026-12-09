@@ -39,11 +39,40 @@
         </div>
     </div>
 
-    <div class="lontar-card">
-        <div class="lontar-hole"></div>
-        <div class="script-big bali-font">ᬅᬓ᭄ᬱᬭ ᬩᬮᬶ</div>
-        <div class="script-arrow">Lontar Digital &rarr; <strong>aksara bali</strong></div>
+    <div class="hero-art-frame">
+        <img src="{{ url_for('static', filename='img/hero-bali-lontar.jpg') }}" alt="Ilustrasi Lontar dan Candi Bentar Bali">
+        <div class="hero-art-caption">
+            <span class="bali-font" style="font-size:1.1rem; color:#fde68a;">ᬅᬓ᭄ᬱᬭ ᬩᬮᬶ</span>
+            <span>Lontar Digital &rarr; &ldquo;aksara bali&rdquo;</span>
+        </div>
     </div>
+</section>
+
+<section class="gallery-strip">
+    <div class="gallery-art-card">
+        <img src="{{ url_for('static', filename='img/bali-script-art.jpg') }}" alt="Kaligrafi Lontar Bali">
+        <div>
+            <div style="font-size:0.75rem; font-weight:700; color:var(--bata); text-transform:uppercase;">Contoh Tulisan</div>
+            <div style="font-size:0.9rem; font-weight:700; margin-top:2px;">Sampel Citra Aksara</div>
+            <div style="font-size:0.78rem; color:var(--ink-secondary); margin-top:2px;">Klik gambar untuk uji di penerjemah</div>
+        </div>
+    </div>
+    <a href="/transliterasi" class="gallery-sample-card">
+        <img src="{{ url_for('static', filename='uploads/Ha.jpg') }}" alt="Aksara Ha">
+        <span>Ha (ᬳ)</span>
+    </a>
+    <a href="/transliterasi" class="gallery-sample-card">
+        <img src="{{ url_for('static', filename='uploads/Ra.jpg') }}" alt="Aksara Ra">
+        <span>Ra (ᬭ)</span>
+    </a>
+    <a href="/transliterasi" class="gallery-sample-card">
+        <img src="{{ url_for('static', filename='uploads/Ka.jpg') }}" alt="Aksara Ka">
+        <span>Ka (ᬓ)</span>
+    </a>
+    <a href="/transliterasi" class="gallery-sample-card">
+        <img src="{{ url_for('static', filename='uploads/Ma.jpg') }}" alt="Aksara Ma">
+        <span>Ma (ᬫ)</span>
+    </a>
 </section>
 
 <section class="feature-cards-row">

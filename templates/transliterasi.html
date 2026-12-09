@@ -145,8 +145,9 @@
             </div>
 
             <div id="output-empty-state" class="output-empty" style="{{ 'display:none;' if result else '' }}">
-                <span class="bali-font" style="font-size: 2.2rem; color: var(--gold);">ᬅ</span>
-                <span>Hasil transliterasi Latin dan Aksara Bali akan muncul otomatis di sini.</span>
+                <img src="{{ url_for('static', filename='img/bali-script-art.jpg') }}" alt="Ilustrasi Aksara Bali" class="empty-art-img">
+                <span style="font-weight:600; color:var(--jade);">Aksara Bali menanti diterjemahkan</span>
+                <span style="font-size:0.84rem;">Unggah gambar, gunakan kamera live, atau tulis di kanvas untuk melihat hasil Latin &amp; Unicode.</span>
             </div>
 
             <div id="output-filled-state" class="output-filled" style="{{ '' if result else 'display:none;' }}">
