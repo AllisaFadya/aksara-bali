@@ -1,0 +1,6 @@
+venv/
+venv_baru/
+__pycache__/
+*.pyc
+.env
+.DS_Store

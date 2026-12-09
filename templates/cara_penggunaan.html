@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Panduan | Aksara Bali{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Panduan Penggunaan</h1>
+    <p>Cara menggunakan fitur baca 1 huruf, kata sambung, kamera real-time, dan kanvas tulis.</p>
+</div>
+
+<div class="guide-grid">
+    <div class="guide-card">
+        <div class="guide-num">01 &bull; UPLOAD GAMBAR</div>
+        <h3>1 Aksara atau Kata Sambung</h3>
+        <p>Buka menu <strong>Terjemahkan</strong> lalu unggah atau seret gambar aksara Bali (PNG, JPG, WEBP).</p>
+        <ul>
+            <li>Mode <strong>Otomatis (Kata / Sambung)</strong> memisahkan rangkaian aksara, spasi kata, dan pengangge.</li>
+            <li>Mode <strong>Tunggal (1 Aksara)</strong> cocok untuk gambar berisi satu huruf saja.</li>
+        </ul>
+    </div>
+
+    <div class="guide-card">
+        <div class="guide-num">02 &bull; KAMERA LIVE</div>
+        <h3>Pemindaian Real-Time</h3>
+        <p>Buka menu <strong>Kamera Live</strong> dan izinkan akses kamera perangkat Anda.</p>
+        <ul>
+            <li>Posisikan tulisan di dalam kotak fokus emas di tengah layar.</li>
+            <li>Aktifkan <strong>Auto-Scan</strong> untuk melihat kotak deteksi dan hasil langsung, atau tekan <strong>Tangkap &amp; Detail</strong>.</li>
+        </ul>
+    </div>
+
+    <div class="guide-card">
+        <div class="guide-num">03 &bull; KOREKSI CEPAT</div>
+        <h3>Kanvas Tulis &amp; Top-3 Kandidat</h3>
+        <p>Gunakan tab <strong>Kanvas Tulis</strong> untuk menulis aksara dengan mouse atau sentuhan.</p>
+        <ul>
+            <li>Jika ada huruf mirip yang tertukar, klik kandidat alternatif Top-3 pada kartu segmen di bawah hasil.</li>
+            <li>Hasil Latin dan Aksara Bali akan langsung diperbarui dan siap disalin.</li>
+        </ul>
+    </div>
+</div>
+
+<div class="panel">
+    <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 14px;">Tips Agar Prediksi Lebih Akurat</h2>
+    <div class="feature-cards-row" style="margin-bottom: 0;">
+        <div class="bali-feature-card">
+            <span class="tag">Cahaya</span>
+            <h3>Pencahayaan Merata</h3>
+            <p>Hindari bayangan tangan yang terlalu gelap menutup sebagian huruf saat memotret.</p>
+        </div>
+        <div class="bali-feature-card gold-top">
+            <span class="tag">Spasi</span>
+            <h3>Jarak Antar Aksara</h3>
+            <p>Beri sedikit ruang antar aksara dan pengangge agar segmentasi bersih dan presisi.</p>
+        </div>
+        <div class="bali-feature-card jade-top">
+            <span class="tag">Kontras</span>
+            <h3>Tinta &amp; Kertas Jelas</h3>
+            <p>Gunakan tinta gelap di kertas terang, atau aktifkan tombol Kontras pada mode kamera.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Aksara Bali{% endblock %}
+
+{% block content %}
+<section class="bali-hero">
+    <svg class="bali-corner-ornament top-right" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M115 5 C85 5, 70 25, 70 45 C70 60, 85 68, 95 58 C105 48, 95 34, 84 40"/>
+        <path d="M115 5 C115 35, 95 50, 75 50"/>
+        <path d="M115 22 C92 22, 84 34, 84 48"/>
+        <circle cx="102" cy="18" r="3" fill="currentColor"/>
+    </svg>
+    <svg class="bali-corner-ornament bottom-left" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M115 5 C85 5, 70 25, 70 45 C70 60, 85 68, 95 58 C105 48, 95 34, 84 40"/>
+        <path d="M115 5 C115 35, 95 50, 75 50"/>
+        <path d="M115 22 C92 22, 84 34, 84 48"/>
+        <circle cx="102" cy="18" r="3" fill="currentColor"/>
+    </svg>
+
+    <div>
+        <div class="bali-greeting">
+            <span class="bali-font">ᬒᬁᬲ᭄ᬯᬲ᭄ᬢ᭄ᬬᬲ᭄ᬢᬸ</span>
+            <span>&bull; Om Swastiastu</span>
+        </div>
+        <h1>Terjemahkan Aksara Bali Secara Cerdas &amp; Instan</h1>
+        <p>
+            Baca satu huruf, rangkaian kata sambung beserta pengangge, atau pindai langsung
+            tulisan Aksara Bali menggunakan kamera real-time ala Google Translate.
+        </p>
+        <div class="hero-actions">
+            <a href="/kamera" class="btn btn-gold">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Buka Kamera Live
+            </a>
+            <a href="/transliterasi" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload / Tulis Kata
+            </a>
+        </div>
+    </div>
+
+    <div class="lontar-card">
+        <div class="lontar-hole"></div>
+        <div class="script-big bali-font">ᬅᬓ᭄ᬱᬭ ᬩᬮᬶ</div>
+        <div class="script-arrow">Lontar Digital &rarr; <strong>aksara bali</strong></div>
+    </div>
+</section>
+
+<section class="feature-cards-row">
+    <div class="bali-feature-card">
+        <span class="tag">Multi-Aksara</span>
+        <h3>Baca Kata Sambung</h3>
+        <p>Segmentasi otomatis memisahkan deretan aksara, spasi kata, serta pengangge suara dan tengenan menjadi kalimat Latin.</p>
+    </div>
+
+    <div class="bali-feature-card gold-top">
+        <span class="tag">Kamera AR</span>
+        <h3>Mode Google Translate</h3>
+        <p>Arahkan kamera ke tulisan untuk melihat kotak deteksi berwarna dan terjemahan langsung di layar.</p>
+    </div>
+
+    <div class="bali-feature-card jade-top">
+        <span class="tag">Lebih Cerdas</span>
+        <h3>Multi-View TTA &amp; Koreksi</h3>
+        <p>Normalisasi cahaya kertas, pembersih bintik noise, dan pilihan 3 kandidat teratas jika ada huruf mirip.</p>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="section-head">
+        <div>
+            <h2>Eksplorasi 28 Aksara &amp; Pengangge Bali</h2>
+            <p style="font-size: 0.85rem; color: var(--ink-muted); margin-top: 2px;">Klik kartu untuk mendengar pelafalan dan menyusun kata di bilah bawah</p>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <input type="text" id="aksara-search" class="search-input" placeholder="Cari aksara (mis. ba, ulu)...">
+            <div class="segmented" id="ref-tabs">
+                <button type="button" class="seg-btn active" data-group="all">Semua (28)</button>
+                <button type="button" class="seg-btn" data-group="wianjana">Wianjana ({{ wianjana|length }})</button>
+                <button type="button" class="seg-btn" data-group="suara">Suara ({{ pengangge_suara|length }})</button>
+                <button type="button" class="seg-btn" data-group="tengenan">Tengenan ({{ pengangge_tengenan|length }})</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="composer-strip">
+        <div class="composer-preview">
+            <span style="font-size:0.78rem; font-weight:700; text-transform:uppercase; color:var(--ink-muted);">Susunan Anda:</span>
+            <span id="comp-bali" class="composer-bali bali-font">ᬩᬮᬶ</span>
+            <span id="comp-latin" class="composer-latin">bali</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="comp-space-btn" class="btn btn-outline btn-sm">Spasi</button>
+            <button type="button" id="comp-speak-btn" class="btn btn-jade btn-sm">Bacakan</button>
+            <button type="button" id="comp-copy-btn" class="btn btn-outline btn-sm">Salin</button>
+            <button type="button" id="comp-clear-btn" class="btn btn-ghost btn-sm">Hapus</button>
+        </div>
+    </div>
+
+    <div class="aksara-grid" id="aksara-ref-grid">
+        {% for item in wianjana %}
+        <div class="aksara-tile" data-group="wianjana" data-unicode="{{ item.unicode }}" data-latin="{{ item.latin }}" data-key="{{ (item.short ~ ' ' ~ item.latin)|lower }}">
+            <div class="glyph bali-font">{{ item.unicode }}</div>
+            <div class="name">{{ item.short }}</div>
+            <div class="sound">{{ item.latin }}</div>
+        </div>
+        {% endfor %}
+
+        {% for item in pengangge_suara %}
+        <div class="aksara-tile" data-group="suara" data-unicode="{{ item.unicode }}" data-latin="{{ item.latin }}" data-key="{{ (item.short ~ ' ' ~ item.latin ~ ' suara')|lower }}">
+            <div class="glyph bali-font">ᬓ{{ item.unicode }}</div>
+            <div class="name">{{ item.short }}</div>
+            <div class="sound">k{{ item.latin }}</div>
+        </div>
+        {% endfor %}
+
+        {% for item in pengangge_tengenan %}
+        <div class="aksara-tile" data-group="tengenan" data-unicode="{{ item.unicode }}" data-latin="{{ item.latin }}" data-key="{{ (item.short ~ ' ' ~ item.label ~ ' tengenan')|lower }}">
+            <div class="glyph bali-font">ᬓ{{ item.unicode }}</div>
+            <div class="name">{{ item.short }}</div>
+            <div class="sound">{{ item.label.split(' - ')[-1] }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const refTabs = document.querySelectorAll('#ref-tabs .seg-btn');
+const searchInput = document.getElementById('aksara-search');
+const tiles = document.querySelectorAll('#aksara-ref-grid .aksara-tile');
+let activeGroup = 'all';
+
+let compUni = 'ᬩᬮᬶ';
+let compLat = 'bali';
+const compBaliEl = document.getElementById('comp-bali');
+const compLatEl = document.getElementById('comp-latin');
+
+function renderComposer() {
+    compBaliEl.textContent = compUni || '—';
+    compLatEl.textContent = compLat || '';
+}
+
+function filterTiles() {
+    const q = (searchInput.value || '').trim().toLowerCase();
+    tiles.forEach(tile => {
+        const matchGroup = (activeGroup === 'all' || tile.dataset.group === activeGroup);
+        const matchQuery = (!q || tile.dataset.key.includes(q));
+        tile.style.display = (matchGroup && matchQuery) ? 'block' : 'none';
+    });
+}
+
+refTabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+        refTabs.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeGroup = btn.dataset.group;
+        filterTiles();
+    });
+});
+
+searchInput.addEventListener('input', filterTiles);
+
+tiles.forEach(tile => {
+    tile.addEventListener('click', () => {
+        const uni = tile.dataset.unicode;
+        const lat = tile.dataset.latin;
+        const grp = tile.dataset.group;
+
+        if (compUni === 'ᬩᬮᬶ' && compLat === 'bali') {
+            compUni = '';
+            compLat = '';
+        }
+
+        if (grp === 'suara' && compLat.endsWith('a')) {
+            compLat = compLat.slice(0, -1) + lat;
+        } else if (grp === 'tengenan') {
+            if (lat === '' && compLat.endsWith('a')) {
+                compLat = compLat.slice(0, -1);
+            } else {
+                compLat += lat;
+            }
+        } else {
+            compLat += lat;
+        }
+        compUni += uni;
+        renderComposer();
+        speakText(lat || tile.querySelector('.name').textContent);
+    });
+});
+
+document.getElementById('comp-space-btn').addEventListener('click', () => {
+    compUni += ' ';
+    compLat += ' ';
+    renderComposer();
+});
+document.getElementById('comp-clear-btn').addEventListener('click', () => {
+    compUni = '';
+    compLat = '';
+    renderComposer();
+});
+document.getElementById('comp-speak-btn').addEventListener('click', () => speakText(compLat));
+document.getElementById('comp-copy-btn').addEventListener('click', () => {
+    if (!compUni) return;
+    navigator.clipboard.writeText(`${compUni} (${compLat})`).then(() => showToast('Susunan aksara disalin!'));
+});
+
+function speakText(text) {
+    if (!text) return;
+    if (!('speechSynthesis' in window)) {
+        showToast('Pelafalan: ' + text);
+        return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'id-ID';
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+}
+</script>
+{% endblock %}

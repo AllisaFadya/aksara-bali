@@ -1,0 +1,908 @@
+{% extends "base.html" %}
+
+{% block title %}Terjemahkan | Aksara Bali{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Terjemahkan Aksara Bali</h1>
+    <p>Unggah foto tulisan, pindai lewat kamera real-time, atau tulis langsung di kanvas.</p>
+</div>
+
+<div id="error-banner" class="alert-error">
+    <strong>Gagal:</strong> <span id="error-text">{{ error or '' }}</span>
+</div>
+
+<section class="translator-shell">
+    <div class="translator-bar">
+        <div class="segmented" id="workspace-tabs">
+            <button type="button" class="seg-btn {{ 'active' if active_tab != 'camera' else '' }}" data-tab="upload">Upload Gambar</button>
+            <button type="button" class="seg-btn {{ 'active' if active_tab == 'camera' else '' }}" data-tab="camera">Kamera Live</button>
+            <button type="button" class="seg-btn" data-tab="draw">Kanvas Tulis</button>
+        </div>
+
+        <div class="mode-select-wrap">
+            <label for="prediction-mode">Mode Baca:</label>
+            <select id="prediction-mode">
+                <option value="auto" {{ 'selected' if mode != 'single' else '' }}>Otomatis (Kata / Sambung)</option>
+                <option value="single" {{ 'selected' if mode == 'single' else '' }}>Tunggal (1 Aksara)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="translator-split">
+        <!-- LEFT PANE: INPUT -->
+        <div class="pane-input">
+            <!-- TAB 1: UPLOAD -->
+            <div id="tab-upload" style="{{ 'display:none;' if active_tab == 'camera' else '' }}">
+                <form id="upload-form" action="/transliterasi" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="mode" id="form-mode-input" value="{{ mode or 'auto' }}">
+
+                    <div class="dropzone" id="dropzone">
+                        <input type="file" name="image" accept="image/*" id="file-input">
+                        <div class="dropzone-badge">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </div>
+                        <h3 id="dropzone-title">Pilih atau seret gambar ke sini</h3>
+                        <p>Mendukung 1 aksara maupun kata sambung &bull; PNG, JPG, WEBP</p>
+                    </div>
+
+                    <div id="upload-preview-wrap" style="display:none; margin-top: 14px; text-align:center;">
+                        <img id="upload-preview-img" src="" alt="Preview" style="max-height: 190px; border-radius: 10px; border: 1px solid var(--border-strong);">
+                    </div>
+
+                    <div class="sample-strip">
+                        <span>Contoh cepat:</span>
+                        <button type="button" class="btn btn-outline btn-sm sample-btn" data-url="/api/sample_word/rama">Rama</button>
+                        <button type="button" class="btn btn-outline btn-sm sample-btn" data-url="/api/sample_word/bali">Bali (+Ulu)</button>
+                        <button type="button" class="btn btn-outline btn-sm sample-btn" data-url="/api/sample_word/ramakala">Rama Kala</button>
+                        <button type="button" class="btn btn-outline btn-sm sample-btn" data-url="/static/uploads/Ba1.jpg">1 Aksara (Ba)</button>
+                    </div>
+
+                    <div class="upload-actions">
+                        <button type="button" id="reset-upload-btn" class="btn btn-ghost btn-sm" style="display:none;">Reset</button>
+                        <button type="submit" id="predict-submit-btn" class="btn btn-primary">Terjemahkan</button>
+                    </div>
+                </form>
+
+                <div id="upload-loading" class="loading-bar">
+                    <div class="spinner"></div>
+                    <span>Memproses segmentasi &amp; prediksi Multi-View TTA...</span>
+                </div>
+            </div>
+
+            <!-- TAB 2: CAMERA -->
+            <div id="tab-camera" style="{{ '' if active_tab == 'camera' else 'display:none;' }}">
+                <div class="camera-box">
+                    <div class="camera-stage" id="camera-stage">
+                        <video id="camera-video" autoplay playsinline muted></video>
+                        <canvas id="camera-ar-canvas"></canvas>
+
+                        <div class="camera-vignette">
+                            <div class="scan-box" id="camera-scan-box">
+                                <div class="scan-beam" id="camera-scan-beam"></div>
+                            </div>
+                        </div>
+
+                        <div class="camera-status-pill">
+                            <span class="status-dot paused" id="camera-pulse"></span>
+                            <span id="camera-status-text">Kamera Siap</span>
+                        </div>
+
+                        <div class="camera-placeholder" id="camera-placeholder">
+                            <p style="color:#e6dfd1; font-size:0.92rem; max-width:360px; margin-bottom:14px;">
+                                Arahkan kamera ke tulisan Aksara Bali di dalam kotak untuk melihat kotak deteksi &amp; terjemahan langsung.
+                            </p>
+                            <button type="button" id="start-camera-btn" class="btn btn-gold">Aktifkan Kamera</button>
+                        </div>
+                    </div>
+
+                    <div class="camera-controls">
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            <button type="button" id="toggle-autoscan-btn" class="cam-btn active" disabled>Auto-Scan: ON</button>
+                            <button type="button" id="capture-detail-btn" class="cam-btn primary" disabled>Tangkap &amp; Detail</button>
+                            <button type="button" id="switch-camera-btn" class="cam-btn" disabled>Ganti Kamera</button>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            <button type="button" id="contrast-filter-btn" class="cam-btn">Kontras: OFF</button>
+                            <button type="button" id="box-preset-btn" class="cam-btn">Kotak: Kata</button>
+                            <button type="button" id="stop-camera-btn" class="cam-btn" style="display:none; color:#fca5a5;">Matikan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: DRAW -->
+            <div id="tab-draw" style="display:none;">
+                <div class="draw-canvas-wrap">
+                    <canvas id="draw-canvas"></canvas>
+                    <div class="draw-guide-line"></div>
+                </div>
+
+                <div class="draw-toolbar">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <label style="font-size:0.82rem; font-weight:700; color:var(--ink-secondary); display:flex; align-items:center; gap:6px;">
+                            Tebal Pena
+                            <input type="range" id="pen-size" min="4" max="20" value="9">
+                        </label>
+                        <button type="button" id="draw-undo-btn" class="btn btn-outline btn-sm">Undo</button>
+                        <button type="button" id="draw-clear-btn" class="btn btn-ghost btn-sm">Hapus</button>
+                    </div>
+                    <button type="button" id="draw-predict-btn" class="btn btn-primary">Terjemahkan Tulisan</button>
+                </div>
+
+                <div id="draw-loading" class="loading-bar">
+                    <div class="spinner"></div>
+                    <span>Membaca goresan Aksara Bali...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANE: OUTPUT -->
+        <div class="pane-output">
+            <div class="pane-label">
+                <span>Hasil Transliterasi</span>
+                <span style="font-weight:600; color:var(--ink-muted); text-transform:none; letter-spacing:0;">Latin &amp; Aksara Bali</span>
+            </div>
+
+            <div id="output-empty-state" class="output-empty" style="{{ 'display:none;' if result else '' }}">
+                <span class="bali-font" style="font-size: 2.2rem; color: var(--gold);">ᬅ</span>
+                <span>Hasil transliterasi Latin dan Aksara Bali akan muncul otomatis di sini.</span>
+            </div>
+
+            <div id="output-filled-state" class="output-filled" style="{{ '' if result else 'display:none;' }}">
+                <div class="out-card-block latin-highlight">
+                    <div style="font-size:0.74rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--jade); margin-bottom:4px;">Transliterasi Latin</div>
+                    <div class="out-latin-text" id="out-latin">{{ result.latin if result else '' }}</div>
+                </div>
+
+                <div class="out-card-block bali-highlight">
+                    <div style="font-size:0.74rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#9a6708; margin-bottom:4px;">Aksara Bali</div>
+                    <div class="out-unicode-text bali-font" id="out-unicode">{{ result.unicode if result else '' }}</div>
+                </div>
+            </div>
+
+            <div class="output-footer">
+                <span class="conf-tag" id="result-conf-badge" style="{{ '' if result else 'visibility:hidden;' }}">
+                    {% if result %}{{ result.avg_confidence }}% &bull; {{ result.segment_count }} segmen{% endif %}
+                </span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" id="copy-unicode-btn">Salin Aksara</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="copy-latin-btn">Salin Latin</button>
+                    <button type="button" class="btn btn-jade btn-sm" id="speak-latin-btn">Bacakan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- DETAILED SEGMENTATION & TOP-3 CORRECTION -->
+<section id="result-panel" class="panel inspection-panel {{ 'visible' if result else '' }}">
+    <div class="section-head">
+        <div>
+            <h2>Detail Segmentasi &amp; Koreksi Cerdas</h2>
+            <p style="font-size:0.84rem; color:var(--ink-muted);" id="result-summary-meta">
+                {% if result %}Terdeteksi {{ result.segment_count }} segmen aksara{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <div class="inspection-grid">
+        <div class="annotated-frame">
+            <img id="annotated-img" src="{{ result.annotated_image if result else '' }}" alt="Hasil Segmentasi">
+        </div>
+
+        <div>
+            <p style="font-size:0.83rem; color:var(--ink-secondary); margin-bottom:10px;">
+                Klik kandidat alternatif jika ada huruf mirip yang tertukar — hasil kata otomatis terbarui.
+            </p>
+            <div class="segments-list" id="segments-container"></div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const AKSARA_META = {
+    "Ba": { unicode: "ᬩ", latin: "ba", base: "b", cat: "Wianjana" },
+    "Ca": { unicode: "ᬘ", latin: "ca", base: "c", cat: "Wianjana" },
+    "Da": { unicode: "ᬤ", latin: "da", base: "d", cat: "Wianjana" },
+    "Ga": { unicode: "ᬕ", latin: "ga", base: "g", cat: "Wianjana" },
+    "Ha": { unicode: "ᬳ", latin: "ha", base: "h", cat: "Wianjana" },
+    "Ja": { unicode: "ᬚ", latin: "ja", base: "j", cat: "Wianjana" },
+    "Ka": { unicode: "ᬓ", latin: "ka", base: "k", cat: "Wianjana" },
+    "La": { unicode: "ᬮ", latin: "la", base: "l", cat: "Wianjana" },
+    "Ma": { unicode: "ᬫ", latin: "ma", base: "m", cat: "Wianjana" },
+    "Na": { unicode: "ᬦ", latin: "na", base: "n", cat: "Wianjana" },
+    "Nga": { unicode: "ᬗ", latin: "nga", base: "ng", cat: "Wianjana" },
+    "Nya": { unicode: "ᬜ", latin: "nya", base: "ny", cat: "Wianjana" },
+    "Pa": { unicode: "ᬧ", latin: "pa", base: "p", cat: "Wianjana" },
+    "Ra": { unicode: "ᬭ", latin: "ra", base: "r", cat: "Wianjana" },
+    "Sa": { unicode: "ᬲ", latin: "sa", base: "s", cat: "Wianjana" },
+    "Ta": { unicode: "ᬢ", latin: "ta", base: "t", cat: "Wianjana" },
+    "Wa": { unicode: "ᬯ", latin: "wa", base: "w", cat: "Wianjana" },
+    "Ya": { unicode: "ᬬ", latin: "ya", base: "y", cat: "Wianjana" },
+    "Pengangge suara - Pepet": { unicode: "ᭂ", latin: "e", cat: "Pengangge Suara" },
+    "Pengangge suara - Suku": { unicode: "ᬸ", latin: "u", cat: "Pengangge Suara" },
+    "Pengangge suara - Taleng": { unicode: "ᬾ", latin: "e", cat: "Pengangge Suara" },
+    "Pengangge suara - Taleng Tedong": { unicode: "ᭀ", latin: "o", cat: "Pengangge Suara" },
+    "Pengangge suara - Tedong": { unicode: "ᬵ", latin: "a", cat: "Pengangge Suara" },
+    "Pengangge suara - Ulu": { unicode: "ᬶ", latin: "i", cat: "Pengangge Suara" },
+    "Pengangge tengenan - Adeg Adeg": { unicode: "᭄", latin: "", cat: "Pengangge Tengenan" },
+    "Pengangge tengenan - Bisah (h)": { unicode: "ᬄ", latin: "h", cat: "Pengangge Tengenan" },
+    "Pengangge tengenan - Cecek (ng)": { unicode: "ᬂ", latin: "ng", cat: "Pengangge Tengenan" },
+    "Pengangge tengenan - Surang (r)": { unicode: "ᬃ", latin: "r", cat: "Pengangge Tengenan" },
+};
+
+function assembleBalineseClient(segments) {
+    if (!segments || segments.length === 0) return { latin: '', unicode: '' };
+    const isWianjana = (lbl) => AKSARA_META[lbl]?.cat === 'Wianjana';
+    const buildSyl = (baseTok, modToks, spaceBefore, newlineBefore) => {
+        const info = AKSARA_META[baseTok.label];
+        let consonant = info.base, vowel = 'a', coda = '', uni = info.unicode;
+        const modLbls = modToks.map(m => m.label);
+        const hasTaleng = modLbls.includes('Pengangge suara - Taleng');
+        const hasTedong = modLbls.includes('Pengangge suara - Tedong');
+
+        if ((hasTaleng && hasTedong) || modLbls.includes('Pengangge suara - Taleng Tedong')) { vowel = 'o'; uni += 'ᭀ'; }
+        else if (hasTaleng) { vowel = 'e'; uni += 'ᬾ'; }
+        else if (modLbls.includes('Pengangge suara - Ulu')) { vowel = 'i'; uni += 'ᬶ'; }
+        else if (modLbls.includes('Pengangge suara - Suku')) { vowel = 'u'; uni += 'ᬸ'; }
+        else if (modLbls.includes('Pengangge suara - Pepet')) { vowel = 'e'; uni += 'ᭂ'; }
+        else if (hasTedong) { vowel = 'a'; uni += 'ᬵ'; }
+
+        if (modLbls.includes('Pengangge tengenan - Adeg Adeg')) { vowel = ''; uni += '᭄'; }
+        if (modLbls.includes('Pengangge tengenan - Surang (r)')) { coda += 'r'; uni += 'ᬃ'; }
+        if (modLbls.includes('Pengangge tengenan - Cecek (ng)')) { coda += 'ng'; uni += 'ᬂ'; }
+        if (modLbls.includes('Pengangge tengenan - Bisah (h)')) { coda += 'h'; uni += 'ᬄ'; }
+        return { latin: consonant + vowel + coda, unicode: uni, spaceBefore, newlineBefore };
+    };
+
+    const syllables = [];
+    let i = 0;
+    const n = segments.length;
+    while (i < n) {
+        const tok = segments[i], sb = !!tok.space_before, nb = !!tok.newline_before;
+        if (tok.label === 'Pengangge suara - Taleng' && i + 1 < n && isWianjana(segments[i + 1].label)) {
+            const baseTok = segments[i + 1], mods = [tok];
+            let j = i + 2;
+            while (j < n && !isWianjana(segments[j].label) && !segments[j].space_before && !segments[j].newline_before) {
+                if (segments[j].label === 'Pengangge suara - Taleng') break;
+                mods.push(segments[j]); j++;
+            }
+            syllables.push(buildSyl(baseTok, mods, sb, nb)); i = j; continue;
+        }
+        if (isWianjana(tok.label)) {
+            const mods = [];
+            let j = i + 1;
+            while (j < n && !isWianjana(segments[j].label) && !segments[j].space_before && !segments[j].newline_before) {
+                if (segments[j].label === 'Pengangge suara - Taleng') break;
+                mods.push(segments[j]); j++;
+            }
+            syllables.push(buildSyl(tok, mods, sb, nb)); i = j; continue;
+        }
+        const meta = AKSARA_META[tok.label] || {};
+        syllables.push({ latin: meta.latin ?? tok.label.toLowerCase(), unicode: meta.unicode ?? '', spaceBefore: sb, newlineBefore: nb });
+        i++;
+    }
+
+    let latinOut = '', uniOut = '';
+    syllables.forEach((s, idx) => {
+        if (idx > 0) {
+            if (s.newlineBefore) { latinOut += '\n'; uniOut += '\n'; }
+            else if (s.spaceBefore) { latinOut += ' '; uniOut += ' '; }
+        }
+        latinOut += s.latin; uniOut += s.unicode;
+    });
+    return { latin: latinOut.trim(), unicode: uniOut.trim() };
+}
+
+let currentResultData = {{ (result | tojson) if result else 'null' }};
+const modeSelect = document.getElementById('prediction-mode');
+const formModeInput = document.getElementById('form-mode-input');
+
+modeSelect.addEventListener('change', () => {
+    formModeInput.value = modeSelect.value;
+    updateScanBoxPreset();
+});
+
+function showError(msg) {
+    document.getElementById('error-text').textContent = msg;
+    document.getElementById('error-banner').style.display = 'block';
+}
+function hideError() {
+    document.getElementById('error-banner').style.display = 'none';
+}
+
+function speakText(text) {
+    if (!text) return;
+    if (!('speechSynthesis' in window)) { showToast('Browser tidak mendukung TTS.'); return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'id-ID'; u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+}
+
+function copyText(text, label) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => showToast(label + ' disalin!'));
+}
+
+document.getElementById('copy-unicode-btn').addEventListener('click', () => copyText(document.getElementById('out-unicode').textContent, 'Aksara Bali'));
+document.getElementById('copy-latin-btn').addEventListener('click', () => copyText(document.getElementById('out-latin').textContent, 'Teks Latin'));
+document.getElementById('speak-latin-btn').addEventListener('click', () => speakText(document.getElementById('out-latin').textContent));
+
+function updateOutputPane(latin, unicode, avgConf, segCount) {
+    const emptyEl = document.getElementById('output-empty-state');
+    const filledEl = document.getElementById('output-filled-state');
+    const confBadge = document.getElementById('result-conf-badge');
+
+    if (!latin && !unicode) {
+        emptyEl.style.display = 'flex';
+        filledEl.style.display = 'none';
+        confBadge.style.visibility = 'hidden';
+        return;
+    }
+
+    emptyEl.style.display = 'none';
+    filledEl.style.display = 'flex';
+    document.getElementById('out-latin').textContent = latin || '-';
+    document.getElementById('out-unicode').textContent = unicode || '-';
+
+    confBadge.style.visibility = 'visible';
+    confBadge.textContent = `${avgConf}% • ${segCount} segmen`;
+    confBadge.className = 'conf-tag';
+    if (avgConf < 60) confBadge.classList.add('low');
+    else if (avgConf < 80) confBadge.classList.add('medium');
+}
+
+function renderResult(data) {
+    hideError();
+    currentResultData = data;
+    const panel = document.getElementById('result-panel');
+
+    if (data.empty) {
+        showError('Tidak ada goresan Aksara Bali yang terdeteksi pada gambar.');
+        panel.classList.remove('visible');
+        updateOutputPane('', '', 0, 0);
+        return;
+    }
+
+    updateOutputPane(data.latin, data.unicode, data.avg_confidence, data.segment_count);
+    document.getElementById('result-summary-meta').textContent =
+        `${data.segment_count} segmen terdeteksi (${data.mode === 'single' ? 'Mode Tunggal' : 'Mode Kata / Sambung'})`;
+
+    const annImg = document.getElementById('annotated-img');
+    if (data.annotated_image) {
+        annImg.src = data.annotated_image;
+        annImg.style.display = 'inline-block';
+    } else {
+        annImg.style.display = 'none';
+    }
+
+    const container = document.getElementById('segments-container');
+    container.innerHTML = '';
+
+    (data.segments || []).forEach((seg, segIdx) => {
+        const card = document.createElement('div');
+        card.className = 'segment-card';
+
+        const header = document.createElement('div');
+        header.className = 'segment-header';
+
+        const thumb = document.createElement('img');
+        thumb.className = 'segment-thumb';
+        thumb.src = seg.crop_image || '';
+        thumb.alt = seg.short;
+
+        const infoDiv = document.createElement('div');
+        const titleEl = document.createElement('div');
+        titleEl.className = 'segment-title';
+        titleEl.innerHTML = `<span class="bali-font" style="margin-right:4px; color:var(--bata);">${seg.unicode}</span> ${seg.short}`;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'segment-sub';
+        subEl.textContent = `#${segIdx + 1} • ${seg.confidence}%`;
+
+        infoDiv.appendChild(titleEl);
+        infoDiv.appendChild(subEl);
+        header.appendChild(thumb);
+        header.appendChild(infoDiv);
+
+        const barTrack = document.createElement('div');
+        barTrack.className = 'conf-bar-track';
+        const barFill = document.createElement('div');
+        barFill.className = 'conf-bar-fill';
+        barFill.style.width = `${Math.min(100, Math.max(5, seg.confidence))}%`;
+        barTrack.appendChild(barFill);
+
+        const altDiv = document.createElement('div');
+        altDiv.className = 'alt-candidates';
+        (seg.top_k || []).forEach(cand => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'alt-btn' + (cand.label === seg.label ? ' selected' : '');
+            btn.innerHTML = `<span><span class="bali-font">${cand.unicode}</span> ${cand.short}</span><span>${cand.confidence}%</span>`;
+            btn.addEventListener('click', () => {
+                seg.label = cand.label;
+                seg.short = cand.short;
+                seg.unicode = cand.unicode;
+                seg.confidence = cand.confidence;
+                const reassembled = assembleBalineseClient(currentResultData.segments);
+                currentResultData.latin = reassembled.latin;
+                currentResultData.unicode = reassembled.unicode;
+                renderResult(currentResultData);
+                showToast(`Segmen #${segIdx + 1} diubah ke ${cand.short}`);
+            });
+            altDiv.appendChild(btn);
+        });
+
+        card.appendChild(header);
+        card.appendChild(barTrack);
+        card.appendChild(altDiv);
+        container.appendChild(card);
+    });
+
+    panel.classList.add('visible');
+}
+
+if (currentResultData) {
+    renderResult(currentResultData);
+}
+
+// TABS
+const tabButtons = document.querySelectorAll('#workspace-tabs .seg-btn');
+const tabSections = {
+    upload: document.getElementById('tab-upload'),
+    camera: document.getElementById('tab-camera'),
+    draw: document.getElementById('tab-draw'),
+};
+
+tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        tabButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        Object.keys(tabSections).forEach(k => {
+            tabSections[k].style.display = (k === target) ? 'block' : 'none';
+        });
+        if (target !== 'camera') stopCameraStream();
+        if (target === 'draw') resizeDrawCanvas();
+    });
+});
+
+// TAB 1: UPLOAD
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const previewWrap = document.getElementById('upload-preview-wrap');
+const previewImg = document.getElementById('upload-preview-img');
+const resetUploadBtn = document.getElementById('reset-upload-btn');
+const uploadForm = document.getElementById('upload-form');
+const uploadLoading = document.getElementById('upload-loading');
+
+function handleSelectedFile(file) {
+    if (!file) return;
+    document.getElementById('dropzone-title').textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        previewImg.src = ev.target.result;
+        previewWrap.style.display = 'block';
+        resetUploadBtn.style.display = 'inline-flex';
+    };
+    reader.readAsDataURL(file);
+}
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) handleSelectedFile(e.target.files[0]);
+});
+
+['dragenter', 'dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+});
+['dragleave', 'drop'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
+});
+dropzone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files[0];
+    if (file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+        handleSelectedFile(file);
+    }
+});
+
+resetUploadBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    document.getElementById('dropzone-title').textContent = 'Pilih atau seret gambar ke sini';
+    previewWrap.style.display = 'none';
+    resetUploadBtn.style.display = 'none';
+    document.getElementById('result-panel').classList.remove('visible');
+    updateOutputPane('', '', 0, 0);
+    hideError();
+});
+
+async function runPredictFormData(formData) {
+    hideError();
+    uploadLoading.classList.add('active');
+    try {
+        const resp = await fetch('/api/predict', { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) { showError(data.error || 'Prediksi gagal.'); return; }
+        renderResult(data);
+    } catch (err) {
+        showError('Koneksi ke server gagal: ' + err.message);
+    } finally {
+        uploadLoading.classList.remove('active');
+    }
+}
+
+uploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = fileInput.files[0];
+    if (!file) { showError('Pilih gambar terlebih dahulu atau klik salah satu contoh cepat.'); return; }
+    const fd = new FormData();
+    fd.append('image', file);
+    fd.append('mode', modeSelect.value);
+    await runPredictFormData(fd);
+});
+
+document.querySelectorAll('.sample-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        const url = btn.dataset.url;
+        uploadLoading.classList.add('active');
+        try {
+            const imgResp = await fetch(url);
+            const blob = await imgResp.blob();
+            previewImg.src = URL.createObjectURL(blob);
+            previewWrap.style.display = 'block';
+            resetUploadBtn.style.display = 'inline-flex';
+            document.getElementById('dropzone-title').textContent = btn.textContent.trim();
+
+            const fd = new FormData();
+            fd.append('image', blob, 'sample.jpg');
+            const sampleMode = url.includes('Ba1.jpg') ? 'single' : 'auto';
+            modeSelect.value = sampleMode;
+            fd.append('mode', sampleMode);
+            await runPredictFormData(fd);
+        } catch (err) {
+            uploadLoading.classList.remove('active');
+            showError('Gagal memuat contoh: ' + err.message);
+        }
+    });
+});
+
+// TAB 2: CAMERA
+const camVideo = document.getElementById('camera-video');
+const camArCanvas = document.getElementById('camera-ar-canvas');
+const camStage = document.getElementById('camera-stage');
+const camScanBox = document.getElementById('camera-scan-box');
+const camScanBeam = document.getElementById('camera-scan-beam');
+const camPlaceholder = document.getElementById('camera-placeholder');
+const camPulse = document.getElementById('camera-pulse');
+const camStatusText = document.getElementById('camera-status-text');
+
+const startCamBtn = document.getElementById('start-camera-btn');
+const stopCamBtn = document.getElementById('stop-camera-btn');
+const toggleAutoScanBtn = document.getElementById('toggle-autoscan-btn');
+const captureDetailBtn = document.getElementById('capture-detail-btn');
+const switchCamBtn = document.getElementById('switch-camera-btn');
+const contrastFilterBtn = document.getElementById('contrast-filter-btn');
+const boxPresetBtn = document.getElementById('box-preset-btn');
+
+let camStream = null, facingMode = 'environment', autoScanActive = true;
+let scanTimer = null, scanInFlight = false, highContrast = false, singleBoxPreset = false;
+const offscreenCanvas = document.createElement('canvas');
+
+function updateScanBoxPreset() {
+    if (singleBoxPreset || modeSelect.value === 'single') {
+        camScanBox.classList.add('single-box');
+        boxPresetBtn.textContent = 'Kotak: 1 Aksara';
+    } else {
+        camScanBox.classList.remove('single-box');
+        boxPresetBtn.textContent = 'Kotak: Kata';
+    }
+}
+
+boxPresetBtn.addEventListener('click', () => {
+    singleBoxPreset = !singleBoxPreset;
+    modeSelect.value = singleBoxPreset ? 'single' : 'auto';
+    updateScanBoxPreset();
+});
+
+contrastFilterBtn.addEventListener('click', () => {
+    highContrast = !highContrast;
+    camVideo.classList.toggle('high-contrast', highContrast);
+    contrastFilterBtn.classList.toggle('active', highContrast);
+    contrastFilterBtn.textContent = `Kontras: ${highContrast ? 'ON' : 'OFF'}`;
+});
+
+async function startCameraStream() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('Browser tidak mendukung akses kamera.');
+        return;
+    }
+    stopCameraStream();
+    try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+        });
+        camVideo.srcObject = camStream;
+        await camVideo.play();
+        camPlaceholder.style.display = 'none';
+        stopCamBtn.style.display = 'inline-block';
+        toggleAutoScanBtn.disabled = false;
+        captureDetailBtn.disabled = false;
+        switchCamBtn.disabled = false;
+        camStatusText.textContent = autoScanActive ? 'Auto-Scan Aktif' : 'Kamera Aktif';
+        camPulse.classList.toggle('paused', !autoScanActive);
+        camScanBeam.classList.toggle('active', autoScanActive);
+        startScanLoop();
+    } catch (err) {
+        showError('Kamera gagal diakses: ' + err.message);
+    }
+}
+
+function stopCameraStream() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    camVideo.srcObject = null;
+    camPlaceholder.style.display = 'flex';
+    stopCamBtn.style.display = 'none';
+    toggleAutoScanBtn.disabled = true;
+    captureDetailBtn.disabled = true;
+    switchCamBtn.disabled = true;
+    camPulse.classList.add('paused');
+    camScanBeam.classList.remove('active');
+    camStatusText.textContent = 'Kamera Mati';
+    const ctx = camArCanvas.getContext('2d');
+    ctx.clearRect(0, 0, camArCanvas.width, camArCanvas.height);
+}
+
+startCamBtn.addEventListener('click', startCameraStream);
+stopCamBtn.addEventListener('click', stopCameraStream);
+switchCamBtn.addEventListener('click', () => {
+    facingMode = (facingMode === 'environment') ? 'user' : 'environment';
+    startCameraStream();
+});
+
+toggleAutoScanBtn.addEventListener('click', () => {
+    autoScanActive = !autoScanActive;
+    toggleAutoScanBtn.classList.toggle('active', autoScanActive);
+    toggleAutoScanBtn.textContent = `Auto-Scan: ${autoScanActive ? 'ON' : 'OFF'}`;
+    camStatusText.textContent = autoScanActive ? 'Auto-Scan Aktif' : 'Dijeda';
+    camPulse.classList.toggle('paused', !autoScanActive);
+    camScanBeam.classList.toggle('active', autoScanActive);
+});
+
+function captureScanBoxROI() {
+    const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+    if (!vw || !vh) return null;
+    const stageRect = camStage.getBoundingClientRect();
+    const boxRect = camScanBox.getBoundingClientRect();
+    const scale = Math.max(stageRect.width / vw, stageRect.height / vh);
+    const offsetX = (vw * scale - stageRect.width) / 2;
+    const offsetY = (vh * scale - stageRect.height) / 2;
+
+    const sx = Math.max(0, Math.round((boxRect.left - stageRect.left + offsetX) / scale));
+    const sy = Math.max(0, Math.round((boxRect.top - stageRect.top + offsetY) / scale));
+    const sw = Math.min(vw - sx, Math.round(boxRect.width / scale));
+    const sh = Math.min(vh - sy, Math.round(boxRect.height / scale));
+    if (sw <= 20 || sh <= 20) return null;
+
+    const outScale = Math.min(1.0, 720 / sw);
+    offscreenCanvas.width = Math.round(sw * outScale);
+    offscreenCanvas.height = Math.round(sh * outScale);
+    const ctx = offscreenCanvas.getContext('2d');
+    ctx.filter = highContrast ? 'contrast(1.45) grayscale(1) brightness(1.06)' : 'none';
+    ctx.drawImage(camVideo, sx, sy, sw, sh, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+
+    return {
+        dataUrl: offscreenCanvas.toDataURL('image/jpeg', 0.85),
+        boxRect,
+        stageRect,
+        roiWidth: offscreenCanvas.width,
+        roiHeight: offscreenCanvas.height,
+    };
+}
+
+function drawCameraAROverlay(data, roiMeta) {
+    const stageW = roiMeta.stageRect.width, stageH = roiMeta.stageRect.height;
+    camArCanvas.width = stageW; camArCanvas.height = stageH;
+    const ctx = camArCanvas.getContext('2d');
+    ctx.clearRect(0, 0, stageW, stageH);
+    if (!data || data.empty || !data.segments) return;
+
+    const boxLeft = roiMeta.boxRect.left - roiMeta.stageRect.left;
+    const boxTop = roiMeta.boxRect.top - roiMeta.stageRect.top;
+    const scaleX = roiMeta.boxRect.width / roiMeta.roiWidth;
+    const scaleY = roiMeta.boxRect.height / roiMeta.roiHeight;
+
+    data.segments.forEach(seg => {
+        const [bx, by, bw, bh] = seg.bbox;
+        const x = boxLeft + bx * scaleX, y = boxTop + by * scaleY;
+        const w = bw * scaleX, h = bh * scaleY;
+
+        let strokeCol = '#10b981';
+        if (seg.category === 'Pengangge Suara') strokeCol = '#e0a82e';
+        else if (seg.category === 'Pengangge Tengenan') strokeCol = '#ea580c';
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+
+        const pillText = `${seg.short} ${Math.round(seg.confidence)}%`;
+        ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+        const tw = ctx.measureText(pillText).width;
+        const py = Math.max(4, y - 22);
+        ctx.fillStyle = 'rgba(30, 27, 24, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(x, py, tw + 12, 20, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(pillText, x + 6, py + 14);
+    });
+}
+
+function startScanLoop() {
+    if (scanTimer) clearInterval(scanTimer);
+    scanTimer = setInterval(async () => {
+        if (!camStream || !autoScanActive || scanInFlight) return;
+        const roi = captureScanBoxROI();
+        if (!roi) return;
+
+        scanInFlight = true;
+        try {
+            const resp = await fetch('/api/predict_frame', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image_base64: roi.dataUrl, mode: modeSelect.value }),
+            });
+            const data = await resp.json();
+            if (data.success) {
+                drawCameraAROverlay(data, roi);
+                if (!data.empty) {
+                    updateOutputPane(data.latin, data.unicode, data.avg_confidence, data.segment_count);
+                }
+            }
+        } catch (err) {
+        } finally {
+            scanInFlight = false;
+        }
+    }, 700);
+}
+
+captureDetailBtn.addEventListener('click', async () => {
+    const roi = captureScanBoxROI();
+    if (!roi) return;
+    autoScanActive = false;
+    toggleAutoScanBtn.classList.remove('active');
+    toggleAutoScanBtn.textContent = 'Auto-Scan: OFF';
+    camStatusText.textContent = 'Menganalisis...';
+    camPulse.classList.add('paused');
+    camScanBeam.classList.remove('active');
+
+    try {
+        const resp = await fetch('/api/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: roi.dataUrl, mode: modeSelect.value, fast: false }),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            renderResult(data);
+            showToast('Gambar ditangkap & dianalisis!');
+        }
+    } catch (err) {
+        showError('Gagal menganalisis tangkapan kamera: ' + err.message);
+    } finally {
+        camStatusText.textContent = 'Dijeda';
+    }
+});
+
+// TAB 3: DRAW CANVAS
+const drawCanvas = document.getElementById('draw-canvas');
+const drawCtx = drawCanvas.getContext('2d');
+const penSizeInput = document.getElementById('pen-size');
+const drawLoading = document.getElementById('draw-loading');
+let isDrawing = false, strokeHistory = [];
+
+function initDrawBackground() {
+    drawCtx.fillStyle = '#ffffff';
+    drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+}
+
+function resizeDrawCanvas() {
+    const wrap = drawCanvas.parentElement;
+    const w = Math.max(300, Math.floor(wrap.getBoundingClientRect().width));
+    const h = 270;
+    if (drawCanvas.width !== w || drawCanvas.height !== h) {
+        drawCanvas.width = w;
+        drawCanvas.height = h;
+        initDrawBackground();
+        strokeHistory = [];
+    }
+}
+
+function saveCanvasSnapshot() {
+    if (strokeHistory.length > 20) strokeHistory.shift();
+    strokeHistory.push(drawCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+}
+
+function getCanvasPoint(e) {
+    const rect = drawCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+        x: (clientX - rect.left) * (drawCanvas.width / rect.width),
+        y: (clientY - rect.top) * (drawCanvas.height / rect.height),
+    };
+}
+
+function startStroke(e) {
+    e.preventDefault();
+    saveCanvasSnapshot();
+    isDrawing = true;
+    const pt = getCanvasPoint(e);
+    drawCtx.beginPath();
+    drawCtx.moveTo(pt.x, pt.y);
+    drawCtx.lineCap = 'round';
+    drawCtx.lineJoin = 'round';
+    drawCtx.strokeStyle = '#1e1b18';
+    drawCtx.lineWidth = Number(penSizeInput.value);
+}
+
+function moveStroke(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const pt = getCanvasPoint(e);
+    drawCtx.lineTo(pt.x, pt.y);
+    drawCtx.stroke();
+}
+
+function endStroke() {
+    if (!isDrawing) return;
+    isDrawing = false;
+    drawCtx.closePath();
+}
+
+drawCanvas.addEventListener('mousedown', startStroke);
+drawCanvas.addEventListener('mousemove', moveStroke);
+window.addEventListener('mouseup', endStroke);
+drawCanvas.addEventListener('touchstart', startStroke, { passive: false });
+drawCanvas.addEventListener('touchmove', moveStroke, { passive: false });
+drawCanvas.addEventListener('touchend', endStroke);
+
+document.getElementById('draw-undo-btn').addEventListener('click', () => {
+    if (strokeHistory.length > 0) drawCtx.putImageData(strokeHistory.pop(), 0, 0);
+});
+document.getElementById('draw-clear-btn').addEventListener('click', () => {
+    saveCanvasSnapshot();
+    initDrawBackground();
+});
+
+document.getElementById('draw-predict-btn').addEventListener('click', async () => {
+    hideError();
+    drawLoading.classList.add('active');
+    try {
+        const resp = await fetch('/api/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: drawCanvas.toDataURL('image/png'), mode: modeSelect.value, fast: false }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) { showError(data.error || 'Gagal memprediksi tulisan.'); return; }
+        renderResult(data);
+    } catch (err) {
+        showError('Error: ' + err.message);
+    } finally {
+        drawLoading.classList.remove('active');
+    }
+});
+
+window.addEventListener('load', () => { resizeDrawCanvas(); updateScanBoxPreset(); });
+window.addEventListener('resize', () => { if (tabSections.draw.style.display !== 'none') resizeDrawCanvas(); });
+</script>
+{% endblock %}
