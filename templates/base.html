@@ -58,6 +58,86 @@
     {% block content %}{% endblock %}
 </main>
 
+<footer class="bali-footer">
+    <div class="bali-ribbon" aria-hidden="true"></div>
+    <div class="footer-inner">
+        <svg class="footer-ornament" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M115 5 C85 5, 70 25, 70 45 C70 60, 85 68, 95 58 C105 48, 95 34, 84 40"/>
+            <path d="M115 5 C115 35, 95 50, 75 50"/>
+            <path d="M115 22 C92 22, 84 34, 84 48"/>
+            <circle cx="102" cy="18" r="3" fill="currentColor"/>
+        </svg>
+
+        <div class="footer-grid">
+            <div class="footer-brand-col">
+                <div class="footer-brand-head">
+                    <span class="brand-mark bali-font">ᬅ</span>
+                    <div>
+                        <div class="footer-brand-title">Aksara Bali</div>
+                        <div class="footer-brand-sub">Transliterasi Nusantara &bull; CNN</div>
+                    </div>
+                </div>
+                <p class="footer-desc">
+                    Pelestarian aksara tradisional Bali melalui kecerdasan buatan — mendukung pembacaan 1 huruf, kata sambung dengan pengangge, kanvas tulis, dan kamera real-time.
+                </p>
+                <div class="footer-badges">
+                    <span>28 Kelas Aksara</span>
+                    <span>Multi-View TTA</span>
+                    <span>Kamera AR</span>
+                </div>
+            </div>
+
+            <div class="footer-col">
+                <h4>Navigasi &amp; Cakupan</h4>
+                <ul class="footer-links">
+                    <li><a href="/">Dashboard &amp; Peta Aksara</a></li>
+                    <li><a href="/transliterasi">Terjemahkan Kata Sambung</a></li>
+                    <li><a href="/kamera">Kamera Live (Google Translate)</a></li>
+                    <li><a href="/cara-penggunaan">Panduan Penggunaan</a></li>
+                </ul>
+                <ul class="footer-meta-list" style="margin-top: 14px;">
+                    <li>
+                        <span class="bali-font meta-glyph">ᬳ ᬦ ᬘ</span>
+                        <span>18 Wianjana &bull; 10 Pengangge</span>
+                    </li>
+                </ul>
+                <button type="button" class="footer-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                    &uarr; Kembali ke Atas
+                </button>
+            </div>
+
+            <div class="footer-col footer-feedback-card">
+                <h4>Kritik, Saran &amp; Lapor Kesalahan</h4>
+                <p class="footer-feedback-hint">
+                    Menemukan hasil prediksi yang salah atau punya masukan fitur? Sampaikan langsung di sini.
+                </p>
+                <form id="footer-feedback-form" class="footer-feedback-form">
+                    <div class="feedback-row-2">
+                        <select id="fb-category" class="fb-input" aria-label="Kategori masukan">
+                            <option value="Kesalahan Prediksi">Salah Prediksi</option>
+                            <option value="Saran Fitur">Saran Fitur</option>
+                            <option value="Bug Tampilan">Bug / Tampilan</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                        <input type="text" id="fb-author" class="fb-input" placeholder="Nama (opsional)">
+                    </div>
+                    <input type="text" id="fb-aksara" class="fb-input" placeholder="Contoh: Aksara Ba terbaca Ga (opsional)">
+                    <textarea id="fb-message" class="fb-input fb-textarea" rows="2" placeholder="Tulis kritik, saran, atau kendala yang ditemukan..." required></textarea>
+                    <div class="feedback-actions">
+                        <span id="fb-status" class="fb-status"></span>
+                        <button type="submit" id="fb-submit-btn" class="footer-submit-btn">Kirim Masukan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <span>&copy; 2026 Sistem Transliterasi Aksara Bali &bull; Merawat Warisan Lontar Bali</span>
+            <span class="footer-bali-motto bali-font">ᬒᬁ ᬰᬵᬦ᭄ᬢᬶ ᬰᬵᬦ᭄ᬢᬶ ᬰᬵᬦ᭄ᬢᬶ ᬒᬁ</span>
+        </div>
+    </div>
+</footer>
+
 <div id="app-toast" class="toast"></div>
 
 <script>
@@ -69,6 +149,56 @@ function showToast(msg) {
     clearTimeout(window.__toastTimer);
     window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
+
+(function initFooterFeedback() {
+    const form = document.getElementById('footer-feedback-form');
+    if (!form) return;
+    const statusEl = document.getElementById('fb-status');
+    const submitBtn = document.getElementById('fb-submit-btn');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = document.getElementById('fb-message').value.trim();
+        if (message.length < 3) {
+            statusEl.textContent = 'Pesan minimal 3 karakter.';
+            statusEl.className = 'fb-status error';
+            return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Mengirim...';
+        statusEl.textContent = '';
+
+        try {
+            const resp = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    category: document.getElementById('fb-category').value,
+                    author: document.getElementById('fb-author').value.trim(),
+                    aksara_note: document.getElementById('fb-aksara').value.trim(),
+                    message: message,
+                    page_url: window.location.pathname,
+                }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                statusEl.textContent = data.error || 'Gagal mengirim masukan.';
+                statusEl.className = 'fb-status error';
+                return;
+            }
+            form.reset();
+            statusEl.textContent = data.message;
+            statusEl.className = 'fb-status ok';
+            showToast(data.message);
+        } catch (err) {
+            statusEl.textContent = 'Koneksi gagal.';
+            statusEl.className = 'fb-status error';
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Kirim Masukan';
+        }
+    });
+})();
 </script>
 {% block scripts %}{% endblock %}
 </body>

@@ -5,6 +5,7 @@ import json
 from routes.dashboard import dashboard_bp
 from routes.transliterasi import transliterasi_bp
 from routes.cara_penggunaan import cara_penggunaan_bp
+from routes.feedback import feedback_bp
 from utils.predictor import AksaraPredictor
 
 # Variabel global untuk menyimpan model & predictor (diisi saat create_app)
@@ -58,6 +59,7 @@ def create_app():
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(transliterasi_bp)
     app.register_blueprint(cara_penggunaan_bp)
+    app.register_blueprint(feedback_bp)
 
     return app
 
